@@ -334,16 +334,17 @@ async function initDetailPage() {
         const detailContainer = document.getElementById('detail-post');
         
         if(detailContainer) {
+            const authorUsername = encodeURIComponent(post.author);
             detailContainer.innerHTML = `
                 <div class="post-header" style="border-bottom:1px solid #eee;padding-bottom:15px;margin-bottom:20px">
                     <div style="display:flex;align-items:center;gap:12px">
                         <img src="${post.authorAvatar || 'https://ui-avatars.com/api/?name=User'}" 
                              style="width:40px;height:40px;border-radius:50%;cursor:pointer;" 
-                             onclick="window.location.href='user.html?username=${post.author}'" 
+                             onclick="window.location.href='user.html?username=${authorUsername}'" 
                              title="查看${post.author}的主页">
                         <div>
                             <div style="font-weight:bold;color:#333;cursor:pointer;" 
-                                 onclick="window.location.href='user.html?username=${post.author}'"
+                                 onclick="window.location.href='user.html?username=${authorUsername}'"
                                  onmouseover="this.style.color='#3b82f6'" 
                                  onmouseout="this.style.color='#333'">${post.author}</div>
                             <div style="font-size:0.85rem;color:#999">${post.date}</div>
@@ -405,11 +406,12 @@ function renderComments(comments) {
     }
 
     comments.forEach(c => {
+        const authorUsername = encodeURIComponent(c.author);
         list.innerHTML += `
             <div style="border-bottom:1px solid #f0f0f0;padding:15px 0">
                 <div style="font-size:0.9rem;color:#666;margin-bottom:6px;display:flex;justify-content:space-between">
                     <strong style="cursor:pointer;" 
-                            onclick="window.location.href='user.html?username=${c.author}'"
+                            onclick="window.location.href='user.html?username=${authorUsername}'"
                             onmouseover="this.style.color='#3b82f6'" 
                             onmouseout="this.style.color='#666'">${c.author}</strong>
                     <span>${c.date}</span>
