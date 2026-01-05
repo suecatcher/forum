@@ -48,8 +48,12 @@
                 <div class="user-info" style="margin-top: 15px;">
                     <h3 id="profile-username" style="font-size: 24px; color: #333;">加载中...</h3>
                     <div id="follow-stats" style="margin-top: 10px; font-size: 14px; color: #666;">
-                        <span style="margin-right: 15px;"><strong id="following-count">0</strong> 关注</span>
-                        <span><strong id="followers-count">0</strong> 粉丝</span>
+                        <a href="#" onclick="window.location.href='following.html?username=' + currentUser.username; return false;" style="margin-right: 15px; text-decoration: none; color: #666;">
+                            <strong id="following-count">0</strong> 关注
+                        </a>
+                        <a href="#" onclick="window.location.href='followers.html?username=' + currentUser.username; return false;" style="text-decoration: none; color: #666;">
+                            <strong id="followers-count">0</strong> 粉丝
+                        </a>
                     </div>
                 </div>
             </div>

@@ -39,6 +39,21 @@ def init_db():
                   following TEXT, 
                   created_at TEXT, 
                   UNIQUE(follower, following))''')
+    c.execute('''CREATE TABLE IF NOT EXISTS likes 
+                 (id INTEGER PRIMARY KEY AUTOINCREMENT, 
+                  post_id INTEGER, 
+                  username TEXT, 
+                  created_at TEXT, 
+                  UNIQUE(post_id, username))''')
+    c.execute('''CREATE TABLE IF NOT EXISTS notifications 
+                 (id INTEGER PRIMARY KEY AUTOINCREMENT, 
+                  recipient TEXT, 
+                  sender TEXT, 
+                  type TEXT, 
+                  post_id INTEGER, 
+                  content TEXT, 
+                  is_read INTEGER DEFAULT 0, 
+                  created_at TEXT)''')
     conn.commit()
     conn.close()
 
@@ -131,11 +146,14 @@ def get_posts():
     posts = []
     for row in c.fetchall():
         c.execute("SELECT COUNT(*) FROM comments WHERE post_id=?", (row[0],))
-        count = c.fetchone()[0]
+        comment_count = c.fetchone()[0]
+        c.execute("SELECT COUNT(*) FROM likes WHERE post_id=?", (row[0],))
+        like_count = c.fetchone()[0]
         posts.append({
             'id': row[0], 'title': row[1], 'category': row[2], 'content': row[3],
             'author': row[4], 'authorAvatar': row[5], 'date': row[6], 'image': row[7],
-            'commentCount': count
+            'commentCount': comment_count,
+            'likeCount': like_count
         })
     conn.close()
     return jsonify(posts)
@@ -168,6 +186,17 @@ def add_comment():
     date = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     c.execute("INSERT INTO comments (post_id, content, author, date) VALUES (?, ?, ?, ?)",
               (data['post_id'], data['content'], data['author'], date))
+    
+    # 获取帖子作者并创建通知
+    c.execute("SELECT author FROM posts WHERE id=?", (data['post_id'],))
+    post = c.fetchone()
+    
+    if post and post[0] != data['author']:  # 不给自己评论创建通知
+        c.execute("""INSERT INTO notifications (recipient, sender, type, post_id, content, created_at) 
+                     VALUES (?, ?, ?, ?, ?, ?)""",
+                  (post[0], data['author'], 'comment', data['post_id'], 
+                   f'{data["author"]} 评论了你的帖子', date))
+    
     conn.commit()
     conn.close()
     return jsonify({'message': 'success'})
@@ -244,6 +273,12 @@ def follow_user():
     try:
         c.execute("INSERT INTO follows (follower, following, created_at) VALUES (?, ?, ?)",
                   (follower, following, date))
+        
+        # 创建通知
+        c.execute("""INSERT INTO notifications (recipient, sender, type, post_id, content, created_at) 
+                     VALUES (?, ?, ?, ?, ?, ?)""",
+                  (following, follower, 'follow', None, f'{follower} 关注了你', date))
+        
         conn.commit()
         return jsonify({'message': 'success'})
     except sqlite3.IntegrityError:
@@ -340,6 +375,184 @@ def get_follow_stats(username):
         'followersCount': followers_count,
         'followingCount': following_count
     })
+
+# 16. 点赞帖子
+@app.route('/api/posts/<int:post_id>/like', methods=['POST'])
+def like_post(post_id):
+    data = request.json
+    username = data.get('username')
+    
+    if not username:
+        return jsonify({'error': '参数错误'}), 400
+    
+    conn = sqlite3.connect('forum.db')
+    c = conn.cursor()
+    date = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    
+    try:
+        c.execute("INSERT INTO likes (post_id, username, created_at) VALUES (?, ?, ?)",
+                  (post_id, username, date))
+        
+        # 获取帖子作者
+        c.execute("SELECT author FROM posts WHERE id=?", (post_id,))
+        post = c.fetchone()
+        
+        if post and post[0] != username:  # 不给自己点赞创建通知
+            # 创建通知
+            c.execute("""INSERT INTO notifications (recipient, sender, type, post_id, content, created_at) 
+                         VALUES (?, ?, ?, ?, ?, ?)""",
+                      (post[0], username, 'like', post_id, f'{username} 点赞了你的帖子', date))
+        
+        conn.commit()
+        return jsonify({'message': 'success'})
+    except sqlite3.IntegrityError:
+        return jsonify({'error': '已经点赞过了'}), 409
+    finally:
+        conn.close()
+
+# 17. 取消点赞
+@app.route('/api/posts/<int:post_id>/unlike', methods=['POST'])
+def unlike_post(post_id):
+    data = request.json
+    username = data.get('username')
+    
+    if not username:
+        return jsonify({'error': '参数错误'}), 400
+    
+    conn = sqlite3.connect('forum.db')
+    c = conn.cursor()
+    c.execute("DELETE FROM likes WHERE post_id=? AND username=?", (post_id, username))
+    conn.commit()
+    
+    if c.rowcount == 0:
+        conn.close()
+        return jsonify({'error': '未点赞该帖子'}), 404
+    
+    conn.close()
+    return jsonify({'message': 'success'})
+
+# 18. 获取帖子点赞数和是否已点赞
+@app.route('/api/posts/<int:post_id>/like-status', methods=['GET'])
+def get_like_status(post_id):
+    username = request.args.get('username')
+    
+    conn = sqlite3.connect('forum.db')
+    c = conn.cursor()
+    
+    # 点赞总数
+    c.execute("SELECT COUNT(*) FROM likes WHERE post_id=?", (post_id,))
+    like_count = c.fetchone()[0]
+    
+    # 是否已点赞
+    is_liked = False
+    if username:
+        c.execute("SELECT COUNT(*) FROM likes WHERE post_id=? AND username=?", (post_id, username))
+        is_liked = c.fetchone()[0] > 0
+    
+    conn.close()
+    return jsonify({
+        'likeCount': like_count,
+        'isLiked': is_liked
+    })
+
+# 19. 获取通知列表
+@app.route('/api/notifications/<username>', methods=['GET'])
+def get_notifications(username):
+    conn = sqlite3.connect('forum.db')
+    c = conn.cursor()
+    c.execute("""
+        SELECT id, sender, type, post_id, content, is_read, created_at 
+        FROM notifications 
+        WHERE recipient=? 
+        ORDER BY created_at DESC 
+        LIMIT 50
+    """, (username,))
+    
+    notifications = []
+    for row in c.fetchall():
+        notifications.append({
+            'id': row[0],
+            'sender': row[1],
+            'type': row[2],
+            'postId': row[3],
+            'content': row[4],
+            'isRead': row[5] == 1,
+            'createdAt': row[6]
+        })
+    conn.close()
+    return jsonify(notifications)
+
+# 20. 标记通知为已读
+@app.route('/api/notifications/<int:notification_id>/read', methods=['POST'])
+def mark_notification_read(notification_id):
+    conn = sqlite3.connect('forum.db')
+    c = conn.cursor()
+    c.execute("UPDATE notifications SET is_read=1 WHERE id=?", (notification_id,))
+    conn.commit()
+    conn.close()
+    return jsonify({'message': 'success'})
+
+# 21. 搜索帖子和用户
+@app.route('/api/search', methods=['GET'])
+def search():
+    query = request.args.get('q', '').strip()
+    search_type = request.args.get('type', 'all')  # all, posts, users
+    
+    if not query:
+        return jsonify({'posts': [], 'users': []})
+    
+    conn = sqlite3.connect('forum.db')
+    c = conn.cursor()
+    
+    results = {'posts': [], 'users': []}
+    
+    # 搜索帖子
+    if search_type in ['all', 'posts']:
+        c.execute("""
+            SELECT id, title, category, content, author, authorAvatar, date, image 
+            FROM posts 
+            WHERE title LIKE ? OR content LIKE ? 
+            ORDER BY id DESC 
+            LIMIT 20
+        """, (f'%{query}%', f'%{query}%'))
+        
+        for row in c.fetchall():
+            c.execute("SELECT COUNT(*) FROM comments WHERE post_id=?", (row[0],))
+            comment_count = c.fetchone()[0]
+            c.execute("SELECT COUNT(*) FROM likes WHERE post_id=?", (row[0],))
+            like_count = c.fetchone()[0]
+            
+            results['posts'].append({
+                'id': row[0],
+                'title': row[1],
+                'category': row[2],
+                'content': row[3],
+                'author': row[4],
+                'authorAvatar': row[5],
+                'date': row[6],
+                'image': row[7],
+                'commentCount': comment_count,
+                'likeCount': like_count
+            })
+    
+    # 搜索用户
+    if search_type in ['all', 'users']:
+        c.execute("""
+            SELECT username, avatar, bio 
+            FROM users 
+            WHERE username LIKE ? 
+            LIMIT 20
+        """, (f'%{query}%',))
+        
+        for row in c.fetchall():
+            results['users'].append({
+                'username': row[0],
+                'avatar': row[1],
+                'bio': row[2]
+            })
+    
+    conn.close()
+    return jsonify(results)
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)

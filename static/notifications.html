@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>消息通知 - 校园论坛</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <header class="navbar">
+        <div class="logo"><i class="fas fa-graduation-cap"></i> 校园论坛</div>
+        <nav class="nav-links">
+            <a href="index.html">返回首页</a>
+            <button id="theme-toggle" title="切换主题"><i class="fas fa-moon"></i></button>
+        </nav>
+    </header>
+
+    <div class="container narrow-container" style="max-width: 700px; margin-top: 40px;">
+        <div class="card">
+            <h2 style="margin-bottom: 20px;">消息通知</h2>
+            
+            <div id="notifications-list" style="min-height: 200px;">
+                <p style="color: #999; text-align: center; padding: 40px;">加载中...</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/script.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (!currentUser) {
+                alert('请先登录');
+                window.location.href = 'index.html';
+                return;
+            }
+
+            const listEl = document.getElementById('notifications-list');
+            
+            try {
+                const res = await fetch(`/api/notifications/${currentUser.username}`);
+                const notifications = await res.json();
+                
+                if (notifications.length === 0) {
+                    listEl.innerHTML = '<p style="color:#999;text-align:center;padding:40px;">暂无消息通知</p>';
+                    return;
+                }
+
+                listEl.innerHTML = '';
+                
+                notifications.forEach(notif => {
+                    const notifEl = document.createElement('div');
+                    notifEl.style.padding = '15px';
+                    notifEl.style.borderBottom = '1px solid #eee';
+                    notifEl.style.background = notif.isRead ? 'transparent' : '#f0f9ff';
+                    notifEl.style.cursor = 'pointer';
+                    notifEl.style.transition = 'background 0.2s';
+                    
+                    notifEl.onmouseover = () => {
+                        if (notif.isRead) notifEl.style.background = '#f9fafb';
+                    };
+                    notifEl.onmouseout = () => {
+                        notifEl.style.background = notif.isRead ? 'transparent' : '#f0f9ff';
+                    };
+                    
+                    notifEl.onclick = async () => {
+                        // 标记为已读
+                        if (!notif.isRead) {
+                            await fetch(`/api/notifications/${notif.id}/read`, { method: 'POST' });
+                        }
+                        
+                        // 跳转到相关页面
+                        if (notif.type === 'follow') {
+                            window.location.href = `user.html?username=${notif.sender}`;
+                        } else if (notif.postId) {
+                            window.location.href = `post-detail.html?id=${notif.postId}`;
+                        }
+                    };
+                    
+                    let icon = '';
+                    if (notif.type === 'like') {
+                        icon = '<i class="fas fa-heart" style="color:#ef4444;"></i>';
+                    } else if (notif.type === 'comment') {
+                        icon = '<i class="fas fa-comment" style="color:#3b82f6;"></i>';
+                    } else if (notif.type === 'follow') {
+                        icon = '<i class="fas fa-user-plus" style="color:#10b981;"></i>';
+                    }
+                    
+                    notifEl.innerHTML = `
+                        <div style="display:flex;align-items:center;gap:12px;">
+                            <div style="font-size:20px;width:30px;text-align:center;">${icon}</div>
+                            <div style="flex:1;">
+                                <div style="color:#333;margin-bottom:4px;">${notif.content}</div>
+                                <div style="font-size:0.85rem;color:#999;">${notif.createdAt}</div>
+                            </div>
+                            ${!notif.isRead ? '<div style="width:8px;height:8px;background:#3b82f6;border-radius:50%;"></div>' : ''}
+                        </div>
+                    `;
+                    
+                    listEl.appendChild(notifEl);
+                });
+                
+            } catch (err) {
+                console.error('加载通知失败:', err);
+                listEl.innerHTML = '<p style="color:red;text-align:center;">加载失败</p>';
+            }
+        });
+    </script>
+</body>
+</html>

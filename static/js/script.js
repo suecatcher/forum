@@ -78,15 +78,18 @@ function initAuthModal() {
 
         let isRegisterMode = false;
         
-        switchBtn.querySelector('span').addEventListener('click', () => {
+        const toggleMode = () => {
             isRegisterMode = !isRegisterMode;
             const titleEl = modal.querySelector('h2');
             if(titleEl) titleEl.innerText = isRegisterMode ? "注册新账号" : "欢迎回来";
             switchBtn.innerHTML = isRegisterMode 
                 ? '已有账号？ <span style="color:#3b82f6;cursor:pointer;text-decoration:underline">去登录</span>' 
                 : '没有账号？ <span style="color:#3b82f6;cursor:pointer;text-decoration:underline">去注册</span>';
-            switchBtn.querySelector('span').addEventListener('click', arguments.callee);
-        });
+            // Re-attach event listener to the new span element
+            switchBtn.querySelector('span').addEventListener('click', toggleMode);
+        };
+        
+        switchBtn.querySelector('span').addEventListener('click', toggleMode);
     }
 
     form.onsubmit = async (e) => {
@@ -123,8 +126,32 @@ function initAuthModal() {
 
             if (isSuccess) {
                 if (isRegister) {
-                    alert("注册成功，请登录！");
-                    location.reload(); 
+                    // Auto-login after successful registration
+                    try {
+                        const loginRes = await fetch(API_BASE + '/login', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ username, password })
+                        });
+                        const loginData = await loginRes.json();
+                        if (loginData.username && !loginData.error) {
+                            const userData = { 
+                                username: loginData.username, 
+                                avatar: loginData.avatar, 
+                                bio: loginData.bio 
+                            };
+                            localStorage.setItem('forum_current_user', JSON.stringify(userData));
+                            alert(`注册成功！欢迎，${userData.username}`);
+                            location.reload();
+                        } else {
+                            alert("注册成功，请登录！");
+                            location.reload();
+                        }
+                    } catch (err) {
+                        console.error(err);
+                        alert("注册成功，请登录！");
+                        location.reload();
+                    }
                 } else {
                     const userData = data.user || { 
                         username: data.username, 
@@ -210,7 +237,10 @@ async function renderPosts(category) {
                 ${imageHtml}
                 <div style="margin-top:12px;font-size:0.8rem;color:#999;display:flex;justify-content:space-between;">
                     <span>${post.date}</span>
-                    <span><i class="fas fa-comment"></i> ${post.commentCount || 0} 评论</span>
+                    <span>
+                        <i class="fas fa-heart"></i> ${post.likeCount || 0} · 
+                        <i class="fas fa-comment"></i> ${post.commentCount || 0}
+                    </span>
                 </div>
             `;
             container.appendChild(div);
@@ -333,6 +363,15 @@ async function initDetailPage() {
         const imageHtml = post.image ? `<img src="${post.image}" class="post-image" style="max-width:100%;margin-top:20px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.1)">` : '';
         const detailContainer = document.getElementById('detail-post');
         
+        // 获取点赞状态
+        let likeStatus = { likeCount: 0, isLiked: false };
+        try {
+            const likeRes = await fetch(API_BASE + `/posts/${postId}/like-status?username=${currentUser ? currentUser.username : ''}`);
+            likeStatus = await likeRes.json();
+        } catch (err) {
+            console.error('获取点赞状态失败:', err);
+        }
+        
         if(detailContainer) {
             const authorUsername = encodeURIComponent(post.author);
             detailContainer.innerHTML = `
@@ -355,6 +394,15 @@ async function initDetailPage() {
                 <h1 style="margin-bottom:20px;font-size:1.8rem;color:#111">${post.title}</h1>
                 <div style="line-height:1.8;font-size:1.1rem;color:#333;white-space:pre-wrap;">${post.content}</div>
                 ${imageHtml}
+                <div style="margin-top:20px;padding-top:15px;border-top:1px solid #eee;">
+                    <button onclick="toggleLike(${postId})" id="like-btn" 
+                            style="padding:8px 20px;border:1px solid ${likeStatus.isLiked ? '#ef4444' : '#ddd'};
+                                   background:${likeStatus.isLiked ? '#fef2f2' : 'white'};
+                                   color:${likeStatus.isLiked ? '#ef4444' : '#666'};
+                                   border-radius:6px;cursor:pointer;transition:all 0.2s;">
+                        <i class="fas fa-heart"></i> <span id="like-count">${likeStatus.likeCount}</span>
+                    </button>
+                </div>
             `;
         }
 
@@ -672,6 +720,9 @@ function checkLoginState() {
                 name.style.cursor = 'pointer';
                 name.onclick = () => window.location.href = 'profile.html';
             }
+            
+            // 检查未读通知
+            checkUnreadNotifications();
         }
     } else {
         if(loginBtn) {
@@ -704,6 +755,74 @@ function checkLoginState() {
         }
     }
 }
+
+// 检查未读通知
+async function checkUnreadNotifications() {
+    if (!currentUser) return;
+    
+    try {
+        const res = await fetch(API_BASE + `/notifications/${currentUser.username}`);
+        const notifications = await res.json();
+        
+        const unreadCount = notifications.filter(n => !n.isRead).length;
+        const badge = document.getElementById('unread-badge');
+        
+        if (badge && unreadCount > 0) {
+            badge.innerText = unreadCount > 99 ? '99+' : unreadCount;
+            badge.classList.remove('hidden');
+        }
+    } catch (err) {
+        console.error('获取通知失败:', err);
+    }
+}
+
+// 点赞/取消点赞
+window.toggleLike = async function(postId) {
+    if (!currentUser) {
+        alert('请先登录');
+        return;
+    }
+    
+    const btn = document.getElementById('like-btn');
+    const countSpan = document.getElementById('like-count');
+    
+    try {
+        // 检查当前状态
+        const statusRes = await fetch(API_BASE + `/posts/${postId}/like-status?username=${currentUser.username}`);
+        const status = await statusRes.json();
+        
+        let res;
+        if (status.isLiked) {
+            // 取消点赞
+            res = await fetch(API_BASE + `/posts/${postId}/unlike`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: currentUser.username })
+            });
+        } else {
+            // 点赞
+            res = await fetch(API_BASE + `/posts/${postId}/like`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: currentUser.username })
+            });
+        }
+        
+        if (res.ok) {
+            // 更新UI
+            const newStatus = await fetch(API_BASE + `/posts/${postId}/like-status?username=${currentUser.username}`);
+            const newData = await newStatus.json();
+            
+            countSpan.innerText = newData.likeCount;
+            btn.style.border = newData.isLiked ? '1px solid #ef4444' : '1px solid #ddd';
+            btn.style.background = newData.isLiked ? '#fef2f2' : 'white';
+            btn.style.color = newData.isLiked ? '#ef4444' : '#666';
+        }
+    } catch (err) {
+        console.error('点赞操作失败:', err);
+        alert('操作失败，请重试');
+    }
+};
 
 window.checkLoginAndRedirect = function(targetUrl) {
     if (currentUser) {

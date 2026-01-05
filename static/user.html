@@ -27,8 +27,12 @@
                 
                 <!-- 关注统计 -->
                 <div id="follow-stats" style="margin-top: 10px; font-size: 14px; color: #666;">
-                    <span style="margin-right: 15px;"><strong id="following-count">0</strong> 关注</span>
-                    <span><strong id="followers-count">0</strong> 粉丝</span>
+                    <a href="#" id="following-link" style="margin-right: 15px; text-decoration: none; color: #666;">
+                        <strong id="following-count">0</strong> 关注
+                    </a>
+                    <a href="#" id="followers-link" style="text-decoration: none; color: #666;">
+                        <strong id="followers-count">0</strong> 粉丝
+                    </a>
                 </div>
                 
                 <!-- 关注按钮 -->
@@ -92,6 +96,10 @@
                 const stats = await statsRes.json();
                 document.getElementById('following-count').innerText = stats.followingCount || 0;
                 document.getElementById('followers-count').innerText = stats.followersCount || 0;
+                
+                // 设置关注/粉丝列表链接
+                document.getElementById('following-link').href = `following.html?username=${username}`;
+                document.getElementById('followers-link').href = `followers.html?username=${username}`;
 
                 // 3. 显示关注按钮（仅当用户已登录且不是查看自己）
                 const buttonContainer = document.getElementById('follow-button-container');
