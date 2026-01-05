@@ -1,0 +1,131 @@
+:root {
+    --primary: #3b82f6;
+    --bg: #f3f4f6;
+    --card: #ffffff;
+    --text: #1f2937;
+    --text-light: #6b7280;
+    --border: #e5e7eb;
+}
+
+body.dark-mode {
+    --bg: #111827;
+    --card: #1f2937;
+    --text: #f9fafb;
+    --text-light: #9ca3af;
+    --border: #374151;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: sans-serif; }
+body { background: var(--bg); color: var(--text); transition: 0.3s; }
+a { text-decoration: none; color: inherit; }
+ul { list-style: none; }
+
+/* 导航栏 */
+.navbar {
+    height: 60px; background: var(--card); display: flex; justify-content: space-between;
+    align-items: center; padding: 0 2rem; box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+}
+.logo { font-weight: bold; color: var(--primary); font-size: 1.2rem; }
+.nav-links { display: flex; gap: 1rem; align-items: center; }
+.btn-login { background: var(--primary); color: white; padding: 5px 15px; border-radius: 4px; }
+
+/* 布局 */
+.container { max-width: 1100px; margin: 20px auto; padding: 0 1rem; }
+.home-layout { display: grid; grid-template-columns: 240px 1fr; gap: 20px; }
+.narrow-container { max-width: 800px; } /* 详情页和发布页较窄 */
+
+/* 侧边栏 */
+.sidebar { background: var(--card); padding: 1rem; border-radius: 8px; height: fit-content; }
+.sidebar h3 { margin-bottom: 1rem; font-size: 1rem; }
+.sidebar li { padding: 10px; cursor: pointer; border-radius: 4px; color: var(--text-light); }
+.sidebar li:hover, .sidebar li.active { background: #eff6ff; color: var(--primary); }
+body.dark-mode .sidebar li:hover { background: #374151; }
+.action-btn { width: 100%; background: var(--primary); color: white; border: none; padding: 10px; margin-top: 15px; border-radius: 4px; cursor: pointer; }
+
+/* 卡片通用 */
+.card { background: var(--card); padding: 1.5rem; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); margin-bottom: 15px; }
+
+/* 帖子列表项 */
+.post-item { cursor: pointer; transition: transform 0.2s; }
+.post-item:hover { transform: translateY(-2px); }
+.post-header { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 0.9rem; color: var(--text-light); }
+.post-tag { background: #dbeafe; color: #1e40af; padding: 2px 6px; border-radius: 4px; font-size: 0.8rem; }
+.post-title { font-size: 1.2rem; font-weight: bold; margin-bottom: 10px; display: block; }
+.post-preview { color: var(--text-light); font-size: 0.95rem; line-height: 1.5; }
+
+/* 表单元素 */
+.input-field { width: 100%; padding: 10px; margin: 5px 0 15px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--text); }
+.btn-submit { background: var(--primary); color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; }
+.btn-cancel { background: #9ca3af; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; margin-right: 10px; }
+
+/* 评论区 */
+.comment-list-item { border-bottom: 1px solid var(--border); padding: 10px 0; }
+.comment-meta { font-size: 0.85rem; color: var(--text-light); margin-bottom: 5px; }
+.comment-content { font-size: 0.95rem; }
+.comment-box { margin-top: 20px; padding-top: 20px; border-top: 1px dashed var(--border); }
+.small-btn { padding: 8px 16px; font-size: 0.9rem; margin-top: 5px; }
+
+/* 模态框 */
+.modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center; z-index: 1000; }
+.modal-container { background: var(--card); padding: 2rem; border-radius: 8px; width: 350px; position: relative; }
+.modal-close { position: absolute; top: 10px; right: 15px; font-size: 1.5rem; cursor: pointer; }
+.hidden { display: none !important; }
+
+/* 响应式 */
+@media (max-width: 768px) {
+    .home-layout { grid-template-columns: 1fr; }
+    .sidebar { display: none; } /* 移动端暂隐侧边栏 */
+}
+
+/* === 图片自适应适配 === */
+
+/* 1. 帖子列表页缩略图 */
+.post-item img {
+    width: 100%;             /* 宽度填满容器 */
+    height: 180px;           /* 固定高度 */
+    object-fit: cover;       /* 核心：裁切图片保持比例，不拉伸变形 */
+    border-radius: 8px;      /* 圆角 */
+    margin-top: 10px;
+    background-color: #f0f0f0; /* 图片加载前的背景色 */
+}
+
+/* 2. 帖子详情页大图 */
+.post-detail-card img.post-image {
+    max-width: 100%;         /* 最大宽度不超过屏幕 */
+    height: auto;            /* 高度自动，保持原图比例 */
+    display: block;          /* 独占一行 */
+    margin: 20px auto;       /* 居中显示 */
+    border-radius: 8px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.1); /* 阴影增加质感 */
+}
+
+/* 3. 个人中心头像预览 */
+.avatar-container img {
+    width: 120px;
+    height: 120px;
+    object-fit: cover;       /* 保证头像永远是正圆，脸部不被压扁 */
+    border-radius: 50%;
+    border: 3px solid #3b82f6;
+}
+
+/* 4. 导航栏小头像 */
+.user-profile img {
+    width: 32px;
+    height: 32px;
+    object-fit: cover;
+    border-radius: 50%;
+}
+
+/* 5. 移动端适配 (手机屏幕) */
+@media (max-width: 768px) {
+    /* 列表页缩略图在手机上高度减小 */
+    .post-item img {
+        height: 140px; 
+    }
+    
+    /* 个人中心头像在手机上缩小 */
+    .avatar-container img {
+        width: 100px;
+        height: 100px;
+    }
+}

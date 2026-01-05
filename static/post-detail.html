@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>帖子详情</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <header class="navbar">
+        <div class="logo">帖子详情</div>
+        <nav class="nav-links">
+            <a href="index.html">返回首页</a>
+            <div id="user-profile" class="user-profile hidden">
+                <span id="current-username"></span>
+            </div>
+        </nav>
+    </header>
+
+    <div class="container narrow-container">
+        <!-- 帖子内容区 -->
+        <article id="detail-post" class="card post-detail-card">
+            <!-- JS 填充内容 -->
+        </article>
+
+        <!-- 评论区 -->
+        <div class="card comment-section">
+            <h3>评论区 (<span id="comment-count">0</span>)</h3>
+            
+            <!-- 评论列表 -->
+            <div id="comment-list">
+                <!-- JS 填充评论 -->
+            </div>
+
+            <!-- 发表评论框 -->
+            <div class="comment-box">
+                <h4>发表评论</h4>
+                <textarea id="comment-input" rows="3" class="input-field" placeholder="友善评论，理性发言..."></textarea>
+                <button onclick="submitComment()" class="btn-submit small-btn">发送</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 登录模态框 (如果未登录评论需要弹出) -->
+    <div id="login-modal" class="modal-overlay hidden">
+        <div class="modal-container">
+            <span class="modal-close">&times;</span>
+            <h2>请先登录</h2>
+            <form id="login-form">
+                <input type="text" id="username-input" placeholder="用户名" class="input-field" required>
+                <input type="password" placeholder="密码" class="input-field" required>
+                <button type="submit" class="btn-submit">登录</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/script.js"></script>
+</body>
+</html>

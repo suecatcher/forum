@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>发布新帖</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="navbar">
+        <div class="logo">发布新帖</div>
+        <nav class="nav-links">
+            <a href="index.html">返回首页</a>
+        </nav>
+    </header>
+
+    <div class="container narrow-container">
+        <div class="card">
+            <h2>发起新的讨论</h2>
+            <form id="publishForm">
+                <div class="form-group">
+                    <label>标题</label>
+                    <input type="text" id="p-title" class="input-field" required>
+                </div>
+                <div class="form-group">
+                    <label>板块</label>
+                    <select id="p-category" class="input-field">
+                        <option>学术交流</option>
+                        <option>校园活动</option>
+                        <option>二手交易</option>
+                        <option>失物招领</option>
+                        <option>生活吐槽</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>内容</label>
+                    <textarea id="p-content" rows="8" class="input-field" required></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" onclick="history.back()" class="btn-cancel">取消</button>
+                    <button type="submit" class="btn-submit">发布</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <script src="js/script.js"></script>
+</body>
+</html>

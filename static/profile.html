@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人中心 - 校园论坛</title>
+    <!-- 引用之前的样式表 -->
+    <link rel="stylesheet" href="css/style.css">
+    <!-- 引用图标库 (可选) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <!-- 顶部导航栏 -->
+    <header class="navbar">
+        <div class="logo"><i class="fas fa-graduation-cap"></i> 校园论坛</div>
+        <nav class="nav-links">
+            <a href="index.html">返回首页</a>
+            <button id="theme-toggle" title="切换主题"><i class="fas fa-moon"></i></button>
+            <a href="#" id="logout-btn" class="logout-link" style="color:#ef4444; margin-left:15px">
+                <i class="fas fa-sign-out-alt"></i> 退出
+            </a>
+        </nav>
+    </header>
+
+    <!-- 个人中心主体内容 -->
+    <div class="container narrow-container" style="max-width: 600px; margin: 40px auto;">
+        <div class="card profile-card" style="text-align: center; padding: 40px;">
+            <h2 style="margin-bottom: 30px;">个人资料设置</h2>
+            
+            <!-- 头像上传区域 -->
+            <div class="profile-header" style="margin-bottom: 30px;">
+                <div class="avatar-container" style="position: relative; display: inline-block;">
+                    <!-- 头像显示 -->
+                    <img id="current-avatar" src="https://ui-avatars.com/api/?name=User" 
+                         alt="用户头像" 
+                         style="width: 120px; height: 120px; border-radius: 50%; object-fit: cover; border: 4px solid #3b82f6; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
+                    
+                    <!-- 隐藏的文件输入框 -->
+                    <input type="file" id="avatar-input" accept="image/*" style="display: none;">
+                    
+                    <!-- 更换头像按钮 -->
+                    <button onclick="document.getElementById('avatar-input').click()" 
+                            style="position: absolute; bottom: 0; right: 0; background: #333; color: white; border: none; border-radius: 20px; padding: 6px 15px; font-size: 12px; cursor: pointer; opacity: 0.9;">
+                        <i class="fas fa-camera"></i> 更换
+                    </button>
+                </div>
+                
+                <div class="user-info" style="margin-top: 15px;">
+                    <h3 id="profile-username" style="font-size: 24px; color: #333;">加载中...</h3>
+                </div>
+            </div>
+
+            <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;">
+
+            <!-- 修改资料表单 -->
+            <form id="profile-form" style="text-align: left;">
+                <div class="form-group" style="margin-bottom: 20px;">
+                    <label style="display: block; margin-bottom: 8px; font-weight: bold; color: #555;">个性签名</label>
+                    <textarea id="profile-bio" rows="4" class="input-field" 
+                              placeholder="介绍一下你自己..."
+                              style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px; font-family: inherit; resize: vertical;"></textarea>
+                </div>
+                
+                <button type="submit" class="btn-submit" 
+                        style="width: 100%; padding: 12px; background: #3b82f6; color: white; border: none; border-radius: 6px; font-size: 16px; cursor: pointer; transition: background 0.3s;">
+                    保存所有修改
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 引用核心逻辑 -->
+    <script src="js/script.js"></script>
+</body>
+</html>

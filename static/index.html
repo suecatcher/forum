@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>校园之声 - 首页</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <!-- 顶部导航 -->
+    <header class="navbar">
+        <div class="logo"><i class="fas fa-graduation-cap"></i> 校园之声</div>
+        <nav class="nav-links">
+            <a href="index.html" class="active">首页</a>
+            <button id="theme-toggle"><i class="fas fa-moon"></i></button>
+            
+            <!-- 登录状态控制 -->
+            <a href="#" id="login-btn" class="btn-login">登录</a>
+            <div id="user-profile" class="user-profile hidden">
+                <img src="https://ui-avatars.com/api/?name=Me&background=3b82f6&color=fff" class="avatar-small">
+                <span id="current-username">用户</span>
+                <a href="#" id="logout-btn"><i class="fas fa-sign-out-alt"></i></a>
+            </div>
+        </nav>
+    </header>
+
+    <div class="container home-layout">
+        <!-- 左侧板块导航 -->
+        <aside class="sidebar">
+            <h3><i class="fas fa-columns"></i> 热门板块</h3>
+            <ul id="category-filter">
+                <li class="active" data-category="all"><a href="#">全部帖子</a></li>
+                <li data-category="学术交流"><a href="#"><i class="fas fa-book"></i> 学术交流</a></li>
+                <li data-category="校园活动"><a href="#"><i class="fas fa-basketball-ball"></i> 校园活动</a></li>
+                <li data-category="二手交易"><a href="#"><i class="fas fa-shopping-cart"></i> 二手交易</a></li>
+                <li data-category="失物招领"><a href="#"><i class="fas fa-heart"></i> 失物招领</a></li>
+                <li data-category="生活吐槽"><a href="#"><i class="fas fa-utensils"></i> 生活吐槽</a></li>
+            </ul>
+            <button class="action-btn" onclick="checkLoginAndRedirect('publish.html')">+ 发布新帖</button>
+        </aside>
+
+        <!-- 中间帖子列表 -->
+        <main class="feed">
+            <div id="post-list">
+                <!-- JS将自动渲染帖子 -->
+            </div>
+        </main>
+    </div>
+
+    <!-- 登录模态框 -->
+    <div id="login-modal" class="modal-overlay hidden">
+        <div class="modal-container">
+            <span class="modal-close">&times;</span>
+            <h2>欢迎回来</h2>
+            <form id="login-form">
+                <input type="text" id="username-input" placeholder="用户名/学号" class="input-field" required>
+                <input type="password" placeholder="密码" class="input-field" required>
+                <button type="submit" class="btn-submit">登录</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/script.js"></script>
+</body>
+</html>
