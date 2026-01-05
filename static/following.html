@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>关注列表 - 校园论坛</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <header class="navbar">
+        <div class="logo"><i class="fas fa-graduation-cap"></i> 校园论坛</div>
+        <nav class="nav-links">
+            <a href="index.html">返回首页</a>
+        </nav>
+    </header>
+
+    <div class="container narrow-container" style="max-width: 600px; margin-top: 40px;">
+        <div class="card">
+            <h2 style="margin-bottom: 20px;" id="page-title">关注列表</h2>
+            
+            <div id="following-list" style="min-height: 200px;">
+                <p style="color: #999; text-align: center; padding: 40px;">加载中...</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/script.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const params = new URLSearchParams(window.location.search);
+            const username = params.get('username');
+
+            if (!username) {
+                document.body.innerHTML = '<h1 style="text-align:center;margin-top:100px;">参数错误</h1>';
+                return;
+            }
+
+            document.getElementById('page-title').innerText = `${username} 的关注`;
+            const listEl = document.getElementById('following-list');
+            
+            try {
+                const res = await fetch(`/api/user/${username}/following`);
+                const following = await res.json();
+                
+                if (following.length === 0) {
+                    listEl.innerHTML = '<p style="color:#999;text-align:center;padding:40px;">暂无关注</p>';
+                    return;
+                }
+
+                listEl.innerHTML = '';
+                
+                following.forEach(user => {
+                    const userEl = document.createElement('div');
+                    userEl.style.padding = '15px';
+                    userEl.style.borderBottom = '1px solid #eee';
+                    userEl.style.display = 'flex';
+                    userEl.style.alignItems = 'center';
+                    userEl.style.gap = '12px';
+                    userEl.style.cursor = 'pointer';
+                    userEl.style.transition = 'background 0.2s';
+                    
+                    userEl.onmouseover = () => userEl.style.background = '#f9fafb';
+                    userEl.onmouseout = () => userEl.style.background = 'transparent';
+                    userEl.onclick = () => window.location.href = `user.html?username=${user.username}`;
+                    
+                    userEl.innerHTML = `
+                        <img src="${user.avatar}" style="width:50px;height:50px;border-radius:50%;object-fit:cover;">
+                        <div style="flex:1;">
+                            <div style="font-weight:bold;color:#333;margin-bottom:4px;">${user.username}</div>
+                            <div style="font-size:0.85rem;color:#666;">${user.bio || '这个人很神秘...'}</div>
+                        </div>
+                        <div style="font-size:0.8rem;color:#999;">${user.followedAt}</div>
+                    `;
+                    
+                    listEl.appendChild(userEl);
+                });
+                
+            } catch (err) {
+                console.error('加载关注列表失败:', err);
+                listEl.innerHTML = '<p style="color:red;text-align:center;">加载失败</p>';
+            }
+        });
+    </script>
+</body>
+</html>

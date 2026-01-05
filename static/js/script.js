@@ -78,14 +78,16 @@ function initAuthModal() {
 
         let isRegisterMode = false;
         
-        switchBtn.querySelector('span').addEventListener('click', () => {
-            isRegisterMode = !isRegisterMode;
-            const titleEl = modal.querySelector('h2');
-            if(titleEl) titleEl.innerText = isRegisterMode ? "注册新账号" : "欢迎回来";
-            switchBtn.innerHTML = isRegisterMode 
-                ? '已有账号？ <span style="color:#3b82f6;cursor:pointer;text-decoration:underline">去登录</span>' 
-                : '没有账号？ <span style="color:#3b82f6;cursor:pointer;text-decoration:underline">去注册</span>';
-            switchBtn.querySelector('span').addEventListener('click', arguments.callee);
+        // Use event delegation to avoid multiple listeners
+        switchBtn.addEventListener('click', (e) => {
+            if (e.target.tagName === 'SPAN') {
+                isRegisterMode = !isRegisterMode;
+                const titleEl = modal.querySelector('h2');
+                if(titleEl) titleEl.innerText = isRegisterMode ? "注册新账号" : "欢迎回来";
+                switchBtn.innerHTML = isRegisterMode 
+                    ? '已有账号？ <span style="color:#3b82f6;cursor:pointer;text-decoration:underline">去登录</span>' 
+                    : '没有账号？ <span style="color:#3b82f6;cursor:pointer;text-decoration:underline">去注册</span>';
+            }
         });
     }
 
@@ -123,8 +125,33 @@ function initAuthModal() {
 
             if (isSuccess) {
                 if (isRegister) {
-                    alert("注册成功，请登录！");
-                    location.reload(); 
+                    // Auto-login after successful registration
+                    // Note: For better security, should use token-based auth
+                    alert("注册成功，正在自动登录...");
+                    try {
+                        const loginRes = await fetch(API_BASE + '/login', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ username, password })
+                        });
+                        const loginData = await loginRes.json();
+                        if (loginData.username && !loginData.error) {
+                            const userData = { 
+                                username: loginData.username, 
+                                avatar: loginData.avatar, 
+                                bio: loginData.bio 
+                            };
+                            localStorage.setItem('forum_current_user', JSON.stringify(userData));
+                            location.reload();
+                        } else {
+                            alert("自动登录失败，请手动登录");
+                            location.reload();
+                        }
+                    } catch (err) {
+                        console.error(err);
+                        alert("自动登录失败，请手动登录");
+                        location.reload();
+                    }
                 } else {
                     const userData = data.user || { 
                         username: data.username, 
@@ -210,7 +237,10 @@ async function renderPosts(category) {
                 ${imageHtml}
                 <div style="margin-top:12px;font-size:0.8rem;color:#999;display:flex;justify-content:space-between;">
                     <span>${post.date}</span>
-                    <span><i class="fas fa-comment"></i> ${post.commentCount || 0} 评论</span>
+                    <span>
+                        <i class="fas fa-heart"></i> ${post.likeCount || 0} · 
+                        <i class="fas fa-comment"></i> ${post.commentCount || 0}
+                    </span>
                 </div>
             `;
             container.appendChild(div);
@@ -333,13 +363,29 @@ async function initDetailPage() {
         const imageHtml = post.image ? `<img src="${post.image}" class="post-image" style="max-width:100%;margin-top:20px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.1)">` : '';
         const detailContainer = document.getElementById('detail-post');
         
+        // 获取点赞状态
+        let likeStatus = { likeCount: 0, isLiked: false };
+        try {
+            const likeRes = await fetch(API_BASE + `/posts/${postId}/like-status?username=${currentUser ? currentUser.username : ''}`);
+            likeStatus = await likeRes.json();
+        } catch (err) {
+            console.error('获取点赞状态失败:', err);
+        }
+        
         if(detailContainer) {
+            const authorUsername = encodeURIComponent(post.author);
             detailContainer.innerHTML = `
                 <div class="post-header" style="border-bottom:1px solid #eee;padding-bottom:15px;margin-bottom:20px">
                     <div style="display:flex;align-items:center;gap:12px">
-                        <img src="${post.authorAvatar || 'https://ui-avatars.com/api/?name=User'}" style="width:40px;height:40px;border-radius:50%">
+                        <img src="${post.authorAvatar || 'https://ui-avatars.com/api/?name=User'}" 
+                             style="width:40px;height:40px;border-radius:50%;cursor:pointer;" 
+                             onclick="window.location.href='user.html?username=${authorUsername}'" 
+                             title="查看${post.author}的主页">
                         <div>
-                            <div style="font-weight:bold;color:#333">${post.author}</div>
+                            <div style="font-weight:bold;color:#333;cursor:pointer;" 
+                                 onclick="window.location.href='user.html?username=${authorUsername}'"
+                                 onmouseover="this.style.color='#3b82f6'" 
+                                 onmouseout="this.style.color='#333'">${post.author}</div>
                             <div style="font-size:0.85rem;color:#999">${post.date}</div>
                         </div>
                     </div>
@@ -348,6 +394,15 @@ async function initDetailPage() {
                 <h1 style="margin-bottom:20px;font-size:1.8rem;color:#111">${post.title}</h1>
                 <div style="line-height:1.8;font-size:1.1rem;color:#333;white-space:pre-wrap;">${post.content}</div>
                 ${imageHtml}
+                <div style="margin-top:20px;padding-top:15px;border-top:1px solid #eee;">
+                    <button onclick="toggleLike(${postId})" id="like-btn" 
+                            style="padding:8px 20px;border:1px solid ${likeStatus.isLiked ? '#ef4444' : '#ddd'};
+                                   background:${likeStatus.isLiked ? '#fef2f2' : 'white'};
+                                   color:${likeStatus.isLiked ? '#ef4444' : '#666'};
+                                   border-radius:6px;cursor:pointer;transition:all 0.2s;">
+                        <i class="fas fa-heart"></i> <span id="like-count">${likeStatus.likeCount}</span>
+                    </button>
+                </div>
             `;
         }
 
@@ -399,10 +454,14 @@ function renderComments(comments) {
     }
 
     comments.forEach(c => {
+        const authorUsername = encodeURIComponent(c.author);
         list.innerHTML += `
             <div style="border-bottom:1px solid #f0f0f0;padding:15px 0">
                 <div style="font-size:0.9rem;color:#666;margin-bottom:6px;display:flex;justify-content:space-between">
-                    <strong>${c.author}</strong>
+                    <strong style="cursor:pointer;" 
+                            onclick="window.location.href='user.html?username=${authorUsername}'"
+                            onmouseover="this.style.color='#3b82f6'" 
+                            onmouseout="this.style.color='#666'">${c.author}</strong>
                     <span>${c.date}</span>
                 </div>
                 <div style="color:#333;line-height:1.5">${c.content}</div>
@@ -426,6 +485,12 @@ function initProfilePage() {
     if(nameEl) nameEl.innerText = currentUser.username;
     if(avatarEl) avatarEl.src = currentUser.avatar || "https://ui-avatars.com/api/?name=User";
     if(bioEl) bioEl.value = currentUser.bio || "";
+
+    // 加载用户的帖子
+    loadUserPosts(currentUser.username);
+    
+    // 加载关注统计
+    loadFollowStats(currentUser.username);
 
 const avatarInput = getEl('avatar-input');
 if (avatarInput) {
@@ -483,6 +548,155 @@ if (avatarInput) {
     }
 }
 
+// 加载用户发布的帖子
+async function loadUserPosts(username) {
+    const listEl = document.getElementById('my-posts-list');
+    if (!listEl) return;
+
+    try {
+        const res = await fetch(API_BASE + `/user/${username}/posts`);
+        const posts = await res.json();
+
+        if (!posts || posts.length === 0) {
+            listEl.innerHTML = '<p style="color:#999;text-align:center;padding:20px;">您还没有发布过帖子</p>';
+            return;
+        }
+
+        listEl.innerHTML = '';
+        posts.forEach(post => {
+            const postEl = document.createElement('div');
+            postEl.style.padding = '15px';
+            postEl.style.borderBottom = '1px solid #eee';
+            postEl.style.cursor = 'pointer';
+            postEl.style.transition = 'background 0.2s';
+            
+            postEl.onclick = () => window.location.href = `post-detail.html?id=${post.id}`;
+            postEl.onmouseover = () => postEl.style.background = '#f0f9ff';
+            postEl.onmouseout = () => postEl.style.background = 'transparent';
+            
+            const imageThumb = post.image ? 
+                `<img src="${post.image}" style="width:60px;height:60px;object-fit:cover;border-radius:4px;margin-left:10px;float:right;">` : '';
+            
+            postEl.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <div style="flex:1;">
+                        <div style="font-weight:bold;color:#333;margin-bottom:5px;">${post.title}</div>
+                        <div style="font-size:0.85rem;color:#666;">
+                            <span style="background:#eff6ff;color:#3b82f6;padding:2px 6px;border-radius:3px;margin-right:10px;">${post.category}</span>
+                            <span>${post.date}</span>
+                            <span style="margin-left:10px;"><i class="fas fa-comment"></i> ${post.commentCount || 0}</span>
+                        </div>
+                    </div>
+                    ${imageThumb}
+                </div>
+            `;
+            listEl.appendChild(postEl);
+        });
+    } catch (err) {
+        console.error('加载帖子失败:', err);
+        listEl.innerHTML = '<p style="color:red;text-align:center;">加载失败</p>';
+    }
+}
+
+// 加载关注统计信息
+async function loadFollowStats(username) {
+    try {
+        const res = await fetch(API_BASE + `/user/${username}/follow-stats`);
+        const stats = await res.json();
+        
+        const followingEl = document.getElementById('following-count');
+        const followersEl = document.getElementById('followers-count');
+        
+        if (followingEl) followingEl.innerText = stats.followingCount || 0;
+        if (followersEl) followersEl.innerText = stats.followersCount || 0;
+    } catch (err) {
+        console.error('加载关注统计失败:', err);
+    }
+}
+
+// 关注用户
+async function followUser(following) {
+    if (!currentUser) {
+        alert('请先登录');
+        return false;
+    }
+    
+    if (currentUser.username === following) {
+        alert('不能关注自己');
+        return false;
+    }
+    
+    try {
+        const res = await fetch(API_BASE + '/follow', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                follower: currentUser.username,
+                following: following
+            })
+        });
+        
+        const data = await res.json();
+        
+        if (res.ok) {
+            return true;
+        } else {
+            alert(data.error || '关注失败');
+            return false;
+        }
+    } catch (err) {
+        console.error('关注请求失败:', err);
+        alert('网络错误');
+        return false;
+    }
+}
+
+// 取消关注用户
+async function unfollowUser(following) {
+    if (!currentUser) {
+        alert('请先登录');
+        return false;
+    }
+    
+    try {
+        const res = await fetch(API_BASE + '/unfollow', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                follower: currentUser.username,
+                following: following
+            })
+        });
+        
+        const data = await res.json();
+        
+        if (res.ok) {
+            return true;
+        } else {
+            alert(data.error || '取消关注失败');
+            return false;
+        }
+    } catch (err) {
+        console.error('取消关注请求失败:', err);
+        alert('网络错误');
+        return false;
+    }
+}
+
+// 检查是否已关注某用户
+async function checkIsFollowing(following) {
+    if (!currentUser) return false;
+    
+    try {
+        const res = await fetch(API_BASE + `/user/${currentUser.username}/following`);
+        const followingList = await res.json();
+        return followingList.some(u => u.username === following);
+    } catch (err) {
+        console.error('检查关注状态失败:', err);
+        return false;
+    }
+}
+
 // === 8. 通用辅助函数 ===
 
 function checkLoginState() {
@@ -506,6 +720,9 @@ function checkLoginState() {
                 name.style.cursor = 'pointer';
                 name.onclick = () => window.location.href = 'profile.html';
             }
+            
+            // 检查未读通知
+            checkUnreadNotifications();
         }
     } else {
         if(loginBtn) {
@@ -538,6 +755,78 @@ function checkLoginState() {
         }
     }
 }
+
+// 检查未读通知
+async function checkUnreadNotifications() {
+    if (!currentUser) return;
+    
+    try {
+        const res = await fetch(API_BASE + `/notifications/${currentUser.username}`);
+        const notifications = await res.json();
+        
+        const unreadCount = notifications.filter(n => !n.isRead).length;
+        const badge = document.getElementById('unread-badge');
+        
+        if (badge && unreadCount > 0) {
+            badge.innerText = unreadCount > 99 ? '99+' : unreadCount;
+            badge.classList.remove('hidden');
+        }
+    } catch (err) {
+        console.error('获取通知失败:', err);
+    }
+}
+
+// 点赞/取消点赞
+window.toggleLike = async function(postId) {
+    if (!currentUser) {
+        alert('请先登录');
+        return;
+    }
+    
+    const btn = document.getElementById('like-btn');
+    const countSpan = document.getElementById('like-count');
+    
+    // 从按钮样式判断当前状态
+    const isCurrentlyLiked = btn.style.color === 'rgb(239, 68, 68)' || btn.style.color === '#ef4444';
+    
+    try {
+        let res;
+        if (isCurrentlyLiked) {
+            // 取消点赞
+            res = await fetch(API_BASE + `/posts/${postId}/unlike`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: currentUser.username })
+            });
+        } else {
+            // 点赞
+            res = await fetch(API_BASE + `/posts/${postId}/like`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: currentUser.username })
+            });
+        }
+        
+        if (res.ok) {
+            // 直接更新UI，无需再次查询
+            const currentCount = parseInt(countSpan.innerText);
+            const newCount = isCurrentlyLiked ? currentCount - 1 : currentCount + 1;
+            countSpan.innerText = newCount;
+            
+            btn.style.border = isCurrentlyLiked ? '1px solid #ddd' : '1px solid #ef4444';
+            btn.style.background = isCurrentlyLiked ? 'white' : '#fef2f2';
+            btn.style.color = isCurrentlyLiked ? '#666' : '#ef4444';
+        } else {
+            const data = await res.json();
+            if (data.error && !data.error.includes('已经点赞') && !data.error.includes('未点赞')) {
+                alert(data.error);
+            }
+        }
+    } catch (err) {
+        console.error('点赞操作失败:', err);
+        alert('操作失败，请重试');
+    }
+};
 
 window.checkLoginAndRedirect = function(targetUrl) {
     if (currentUser) {

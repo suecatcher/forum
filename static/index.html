@@ -13,11 +13,16 @@
         <div class="logo"><i class="fas fa-graduation-cap"></i> 校园之声</div>
         <nav class="nav-links">
             <a href="index.html" class="active">首页</a>
+            <a href="search.html" style="margin-left:10px;"><i class="fas fa-search"></i> 搜索</a>
             <button id="theme-toggle"><i class="fas fa-moon"></i></button>
             
             <!-- 登录状态控制 -->
             <a href="#" id="login-btn" class="btn-login">登录</a>
             <div id="user-profile" class="user-profile hidden">
+                <a href="notifications.html" style="position:relative;margin-right:10px;" id="notif-icon">
+                    <i class="fas fa-bell"></i>
+                    <span id="unread-badge" class="hidden" style="position:absolute;top:-5px;right:-5px;background:#ef4444;color:white;border-radius:10px;padding:2px 6px;font-size:10px;"></span>
+                </a>
                 <img src="https://ui-avatars.com/api/?name=Me&background=3b82f6&color=fff" class="avatar-small">
                 <span id="current-username">用户</span>
                 <a href="#" id="logout-btn"><i class="fas fa-sign-out-alt"></i></a>

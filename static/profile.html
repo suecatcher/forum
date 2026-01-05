@@ -47,6 +47,14 @@
                 
                 <div class="user-info" style="margin-top: 15px;">
                     <h3 id="profile-username" style="font-size: 24px; color: #333;">加载中...</h3>
+                    <div id="follow-stats" style="margin-top: 10px; font-size: 14px; color: #666;">
+                        <a href="#" onclick="window.location.href='following.html?username=' + currentUser.username; return false;" style="margin-right: 15px; text-decoration: none; color: #666;">
+                            <strong id="following-count">0</strong> 关注
+                        </a>
+                        <a href="#" onclick="window.location.href='followers.html?username=' + currentUser.username; return false;" style="text-decoration: none; color: #666;">
+                            <strong id="followers-count">0</strong> 粉丝
+                        </a>
+                    </div>
                 </div>
             </div>
 
@@ -66,6 +74,14 @@
                     保存所有修改
                 </button>
             </form>
+        </div>
+
+        <!-- 我的帖子区域 -->
+        <div class="card" style="margin-top: 20px; padding: 30px;">
+            <h3 style="margin-bottom: 20px; color: #333;">我的帖子</h3>
+            <div id="my-posts-list" style="min-height: 100px;">
+                <p style="color: #999; text-align: center;">加载中...</p>
+            </div>
         </div>
     </div>
 

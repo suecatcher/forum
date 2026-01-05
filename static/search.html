@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>搜索 - 校园论坛</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <header class="navbar">
+        <div class="logo"><i class="fas fa-graduation-cap"></i> 校园论坛</div>
+        <nav class="nav-links">
+            <a href="index.html">返回首页</a>
+        </nav>
+    </header>
+
+    <div class="container" style="max-width: 900px; margin-top: 40px;">
+        <div class="card" style="padding: 30px;">
+            <div style="display:flex;gap:10px;margin-bottom:30px;">
+                <input type="text" id="search-input" placeholder="搜索帖子或用户..." 
+                       style="flex:1;padding:12px;border:1px solid #ddd;border-radius:6px;font-size:16px;">
+                <button onclick="performSearch()" 
+                        style="padding:12px 24px;background:#3b82f6;color:white;border:none;border-radius:6px;cursor:pointer;">
+                    <i class="fas fa-search"></i> 搜索
+                </button>
+            </div>
+            
+            <div style="margin-bottom:20px;display:flex;gap:10px;">
+                <button onclick="setSearchType('all')" id="type-all" class="filter-btn active">全部</button>
+                <button onclick="setSearchType('posts')" id="type-posts" class="filter-btn">帖子</button>
+                <button onclick="setSearchType('users')" id="type-users" class="filter-btn">用户</button>
+            </div>
+            
+            <div id="search-results">
+                <p style="color:#999;text-align:center;padding:40px;">输入关键词开始搜索</p>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .filter-btn {
+            padding: 8px 16px;
+            border: 1px solid #ddd;
+            background: white;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .filter-btn.active {
+            background: #3b82f6;
+            color: white;
+            border-color: #3b82f6;
+        }
+        .filter-btn:hover:not(.active) {
+            background: #f3f4f6;
+        }
+    </style>
+
+    <script src="js/script.js"></script>
+    <script>
+        let currentSearchType = 'all';
+        
+        // 从URL获取搜索参数
+        const params = new URLSearchParams(window.location.search);
+        const queryParam = params.get('q');
+        if (queryParam) {
+            document.getElementById('search-input').value = queryParam;
+            performSearch();
+        }
+        
+        // 支持回车搜索
+        document.getElementById('search-input').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                performSearch();
+            }
+        });
+        
+        function setSearchType(type) {
+            currentSearchType = type;
+            document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById('type-' + type).classList.add('active');
+            
+            const input = document.getElementById('search-input');
+            if (input.value.trim()) {
+                performSearch();
+            }
+        }
+        
+        async function performSearch() {
+            const query = document.getElementById('search-input').value.trim();
+            const resultsEl = document.getElementById('search-results');
+            
+            if (!query) {
+                resultsEl.innerHTML = '<p style="color:#999;text-align:center;padding:40px;">请输入搜索关键词</p>';
+                return;
+            }
+            
+            resultsEl.innerHTML = '<p style="color:#999;text-align:center;padding:40px;">搜索中...</p>';
+            
+            try {
+                const res = await fetch(`/api/search?q=${encodeURIComponent(query)}&type=${currentSearchType}`);
+                const data = await res.json();
+                
+                resultsEl.innerHTML = '';
+                
+                // 显示帖子结果
+                if (currentSearchType === 'all' || currentSearchType === 'posts') {
+                    if (data.posts && data.posts.length > 0) {
+                        const postsSection = document.createElement('div');
+                        postsSection.style.marginBottom = '30px';
+                        postsSection.innerHTML = '<h3 style="margin-bottom:15px;color:#333;">帖子 (' + data.posts.length + ')</h3>';
+                        
+                        data.posts.forEach(post => {
+                            const postEl = document.createElement('div');
+                            postEl.className = 'card post-item';
+                            postEl.style.cursor = 'pointer';
+                            postEl.style.marginBottom = '10px';
+                            postEl.onclick = () => window.location.href = `post-detail.html?id=${post.id}`;
+                            
+                            const imageThumb = post.image ? 
+                                `<img src="${post.image}" style="width:80px;height:80px;object-fit:cover;border-radius:6px;margin-left:15px;">` : '';
+                            
+                            postEl.innerHTML = `
+                                <div style="display:flex;justify-content:space-between;">
+                                    <div style="flex:1;">
+                                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                                            <img src="${post.authorAvatar}" style="width:24px;height:24px;border-radius:50%;">
+                                            <span style="font-size:0.9rem;color:#666;">${post.author}</span>
+                                            <span style="background:#eff6ff;color:#3b82f6;padding:2px 6px;border-radius:3px;font-size:0.8rem;">${post.category}</span>
+                                        </div>
+                                        <h4 style="margin:0 0 8px 0;color:#333;">${post.title}</h4>
+                                        <p style="color:#666;font-size:0.9rem;margin:0 0 8px 0;">${post.content.substring(0, 100)}...</p>
+                                        <div style="font-size:0.85rem;color:#999;">
+                                            ${post.date} · 
+                                            <i class="fas fa-heart"></i> ${post.likeCount || 0} · 
+                                            <i class="fas fa-comment"></i> ${post.commentCount || 0}
+                                        </div>
+                                    </div>
+                                    ${imageThumb}
+                                </div>
+                            `;
+                            postsSection.appendChild(postEl);
+                        });
+                        
+                        resultsEl.appendChild(postsSection);
+                    }
+                }
+                
+                // 显示用户结果
+                if (currentSearchType === 'all' || currentSearchType === 'users') {
+                    if (data.users && data.users.length > 0) {
+                        const usersSection = document.createElement('div');
+                        usersSection.innerHTML = '<h3 style="margin-bottom:15px;color:#333;">用户 (' + data.users.length + ')</h3>';
+                        
+                        data.users.forEach(user => {
+                            const userEl = document.createElement('div');
+                            userEl.style.padding = '15px';
+                            userEl.style.border = '1px solid #eee';
+                            userEl.style.borderRadius = '8px';
+                            userEl.style.marginBottom = '10px';
+                            userEl.style.display = 'flex';
+                            userEl.style.alignItems = 'center';
+                            userEl.style.gap = '12px';
+                            userEl.style.cursor = 'pointer';
+                            userEl.style.transition = 'background 0.2s';
+                            
+                            userEl.onmouseover = () => userEl.style.background = '#f9fafb';
+                            userEl.onmouseout = () => userEl.style.background = 'transparent';
+                            userEl.onclick = () => window.location.href = `user.html?username=${user.username}`;
+                            
+                            userEl.innerHTML = `
+                                <img src="${user.avatar}" style="width:50px;height:50px;border-radius:50%;object-fit:cover;">
+                                <div>
+                                    <div style="font-weight:bold;color:#333;margin-bottom:4px;">${user.username}</div>
+                                    <div style="font-size:0.85rem;color:#666;">${user.bio || '这个人很神秘...'}</div>
+                                </div>
+                            `;
+                            usersSection.appendChild(userEl);
+                        });
+                        
+                        resultsEl.appendChild(usersSection);
+                    }
+                }
+                
+                // 无结果
+                if (resultsEl.children.length === 0) {
+                    resultsEl.innerHTML = '<p style="color:#999;text-align:center;padding:40px;">未找到相关结果</p>';
+                }
+                
+            } catch (err) {
+                console.error('搜索失败:', err);
+                resultsEl.innerHTML = '<p style="color:red;text-align:center;">搜索失败，请重试</p>';
+            }
+        }
+    </script>
+</body>
+</html>

@@ -24,6 +24,21 @@
                      style="width: 120px; height: 120px; border-radius: 50%; object-fit: cover; border: 4px solid #3b82f6; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
                 
                 <h2 id="user-name" style="margin-top: 15px; color: #333;">加载中...</h2>
+                
+                <!-- 关注统计 -->
+                <div id="follow-stats" style="margin-top: 10px; font-size: 14px; color: #666;">
+                    <a href="#" id="following-link" style="margin-right: 15px; text-decoration: none; color: #666;">
+                        <strong id="following-count">0</strong> 关注
+                    </a>
+                    <a href="#" id="followers-link" style="text-decoration: none; color: #666;">
+                        <strong id="followers-count">0</strong> 粉丝
+                    </a>
+                </div>
+                
+                <!-- 关注按钮 -->
+                <div id="follow-button-container" style="margin-top: 15px;">
+                    <!-- JS 将填充关注/取消关注按钮 -->
+                </div>
             </div>
 
             <hr style="border: 0; border-top: 1px solid #eee; margin: 25px 0;">
@@ -56,26 +71,76 @@
                 return;
             }
 
-            // 1. 获取用户信息
+            // 如果是查看自己的页面，跳转到 profile.html
+            if (currentUser && currentUser.username === username) {
+                window.location.href = 'profile.html';
+                return;
+            }
+
             try {
-                // 复用后端的 posts 接口或者需要新增一个 user 接口
-                // 这里我们用一种巧妙的方法：通过 posts 接口筛选该用户的帖子，从而获取头像
-                // (更严谨的做法是后端加个 /api/user/info 接口，但为了不大改后端，我们先这样做)
-                
-                const res = await fetch(`/api/posts?category=all`); 
-                const posts = await res.json();
-                
-                // 找到该用户发的一条帖子来获取头像信息
-                const userPost = posts.find(p => p.author === username);
+                // 1. 获取用户信息 - 使用新的 API
+                const userRes = await fetch(`/api/user/${username}`);
+                if (!userRes.ok) {
+                    document.body.innerHTML = '<h1>用户不存在</h1><a href="index.html">返回首页</a>';
+                    return;
+                }
+                const userInfo = await userRes.json();
                 
                 // 填充基本信息
-                document.getElementById('user-name').innerText = username;
-                // 如果找不到帖子，就用默认头像
-                document.getElementById('user-avatar').src = userPost ? userPost.authorAvatar : `https://ui-avatars.com/api/?name=${username}`;
-                document.getElementById('user-bio').innerText = "这个人很神秘，还没写签名。"; // 暂时无法获取bio，除非改后端
+                document.getElementById('user-name').innerText = userInfo.username;
+                document.getElementById('user-avatar').src = userInfo.avatar || `https://ui-avatars.com/api/?name=${username}`;
+                document.getElementById('user-bio').innerText = userInfo.bio || "这个人很神秘，还没写签名。";
 
-                // 2. 显示 Ta 的帖子列表
-                const myPosts = posts.filter(p => p.author === username);
+                // 2. 加载关注统计
+                const statsRes = await fetch(`/api/user/${username}/follow-stats`);
+                const stats = await statsRes.json();
+                document.getElementById('following-count').innerText = stats.followingCount || 0;
+                document.getElementById('followers-count').innerText = stats.followersCount || 0;
+                
+                // 设置关注/粉丝列表链接
+                document.getElementById('following-link').href = `following.html?username=${username}`;
+                document.getElementById('followers-link').href = `followers.html?username=${username}`;
+
+                // 3. 显示关注按钮（仅当用户已登录且不是查看自己）
+                const buttonContainer = document.getElementById('follow-button-container');
+                if (currentUser && currentUser.username !== username) {
+                    // 检查是否已关注
+                    const isFollowing = await checkIsFollowing(username);
+                    
+                    const button = document.createElement('button');
+                    button.style.padding = '8px 24px';
+                    button.style.border = 'none';
+                    button.style.borderRadius = '6px';
+                    button.style.cursor = 'pointer';
+                    button.style.fontSize = '14px';
+                    button.style.transition = 'all 0.3s';
+                    
+                    if (isFollowing) {
+                        button.innerText = '已关注';
+                        button.style.background = '#e5e7eb';
+                        button.style.color = '#6b7280';
+                        button.onclick = async () => {
+                            if (await unfollowUser(username)) {
+                                location.reload();
+                            }
+                        };
+                    } else {
+                        button.innerText = '+ 关注';
+                        button.style.background = '#3b82f6';
+                        button.style.color = 'white';
+                        button.onclick = async () => {
+                            if (await followUser(username)) {
+                                location.reload();
+                            }
+                        };
+                    }
+                    
+                    buttonContainer.appendChild(button);
+                }
+
+                // 4. 显示用户的帖子列表
+                const postsRes = await fetch(`/api/user/${username}/posts`);
+                const myPosts = await postsRes.json();
                 const listEl = document.getElementById('user-posts-list');
                 
                 if(myPosts.length === 0) {
@@ -101,6 +166,7 @@
 
             } catch(e) {
                 console.error(e);
+                document.body.innerHTML = '<h1>加载失败</h1><a href="index.html">返回首页</a>';
             }
         });
     </script>
