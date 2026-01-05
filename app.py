@@ -33,6 +33,12 @@ def init_db():
     c.execute('''CREATE TABLE IF NOT EXISTS comments 
                  (id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER, 
                   content TEXT, author TEXT, date TEXT)''')
+    c.execute('''CREATE TABLE IF NOT EXISTS follows 
+                 (id INTEGER PRIMARY KEY AUTOINCREMENT, 
+                  follower TEXT, 
+                  following TEXT, 
+                  created_at TEXT, 
+                  UNIQUE(follower, following))''')
     conn.commit()
     conn.close()
 
@@ -180,6 +186,160 @@ def update_user():
     conn.commit()
     conn.close()
     return jsonify({'message': 'success'})
+
+# 9. 获取指定用户的所有帖子
+@app.route('/api/user/<username>/posts', methods=['GET'])
+def get_user_posts(username):
+    conn = sqlite3.connect('forum.db')
+    c = conn.cursor()
+    c.execute("SELECT * FROM posts WHERE author=? ORDER BY id DESC", (username,))
+    
+    posts = []
+    for row in c.fetchall():
+        c.execute("SELECT COUNT(*) FROM comments WHERE post_id=?", (row[0],))
+        count = c.fetchone()[0]
+        posts.append({
+            'id': row[0], 'title': row[1], 'category': row[2], 'content': row[3],
+            'author': row[4], 'authorAvatar': row[5], 'date': row[6], 'image': row[7],
+            'commentCount': count
+        })
+    conn.close()
+    return jsonify(posts)
+
+# 10. 获取用户详细信息
+@app.route('/api/user/<username>', methods=['GET'])
+def get_user_info(username):
+    conn = sqlite3.connect('forum.db')
+    c = conn.cursor()
+    c.execute("SELECT username, avatar, bio FROM users WHERE username=?", (username,))
+    user = c.fetchone()
+    conn.close()
+    
+    if user:
+        return jsonify({
+            'username': user[0],
+            'avatar': user[1],
+            'bio': user[2]
+        })
+    else:
+        return jsonify({'error': '用户不存在'}), 404
+
+# 11. 关注用户
+@app.route('/api/follow', methods=['POST'])
+def follow_user():
+    data = request.json
+    follower = data.get('follower')
+    following = data.get('following')
+    
+    if not follower or not following:
+        return jsonify({'error': '参数错误'}), 400
+    
+    if follower == following:
+        return jsonify({'error': '不能关注自己'}), 400
+    
+    conn = sqlite3.connect('forum.db')
+    c = conn.cursor()
+    date = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    
+    try:
+        c.execute("INSERT INTO follows (follower, following, created_at) VALUES (?, ?, ?)",
+                  (follower, following, date))
+        conn.commit()
+        return jsonify({'message': 'success'})
+    except sqlite3.IntegrityError:
+        return jsonify({'error': '已经关注过了'}), 409
+    finally:
+        conn.close()
+
+# 12. 取消关注
+@app.route('/api/unfollow', methods=['POST'])
+def unfollow_user():
+    data = request.json
+    follower = data.get('follower')
+    following = data.get('following')
+    
+    if not follower or not following:
+        return jsonify({'error': '参数错误'}), 400
+    
+    conn = sqlite3.connect('forum.db')
+    c = conn.cursor()
+    c.execute("DELETE FROM follows WHERE follower=? AND following=?", (follower, following))
+    conn.commit()
+    
+    if c.rowcount == 0:
+        conn.close()
+        return jsonify({'error': '未关注该用户'}), 404
+    
+    conn.close()
+    return jsonify({'message': 'success'})
+
+# 13. 获取粉丝列表
+@app.route('/api/user/<username>/followers', methods=['GET'])
+def get_followers(username):
+    conn = sqlite3.connect('forum.db')
+    c = conn.cursor()
+    c.execute("""
+        SELECT u.username, u.avatar, u.bio, f.created_at 
+        FROM follows f 
+        JOIN users u ON f.follower = u.username 
+        WHERE f.following=?
+        ORDER BY f.created_at DESC
+    """, (username,))
+    
+    followers = []
+    for row in c.fetchall():
+        followers.append({
+            'username': row[0],
+            'avatar': row[1],
+            'bio': row[2],
+            'followedAt': row[3]
+        })
+    conn.close()
+    return jsonify(followers)
+
+# 14. 获取关注列表
+@app.route('/api/user/<username>/following', methods=['GET'])
+def get_following(username):
+    conn = sqlite3.connect('forum.db')
+    c = conn.cursor()
+    c.execute("""
+        SELECT u.username, u.avatar, u.bio, f.created_at 
+        FROM follows f 
+        JOIN users u ON f.following = u.username 
+        WHERE f.follower=?
+        ORDER BY f.created_at DESC
+    """, (username,))
+    
+    following = []
+    for row in c.fetchall():
+        following.append({
+            'username': row[0],
+            'avatar': row[1],
+            'bio': row[2],
+            'followedAt': row[3]
+        })
+    conn.close()
+    return jsonify(following)
+
+# 15. 获取关注/粉丝数量统计
+@app.route('/api/user/<username>/follow-stats', methods=['GET'])
+def get_follow_stats(username):
+    conn = sqlite3.connect('forum.db')
+    c = conn.cursor()
+    
+    # 粉丝数
+    c.execute("SELECT COUNT(*) FROM follows WHERE following=?", (username,))
+    followers_count = c.fetchone()[0]
+    
+    # 关注数
+    c.execute("SELECT COUNT(*) FROM follows WHERE follower=?", (username,))
+    following_count = c.fetchone()[0]
+    
+    conn.close()
+    return jsonify({
+        'followersCount': followers_count,
+        'followingCount': following_count
+    })
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)

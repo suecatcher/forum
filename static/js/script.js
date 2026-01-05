@@ -337,9 +337,15 @@ async function initDetailPage() {
             detailContainer.innerHTML = `
                 <div class="post-header" style="border-bottom:1px solid #eee;padding-bottom:15px;margin-bottom:20px">
                     <div style="display:flex;align-items:center;gap:12px">
-                        <img src="${post.authorAvatar || 'https://ui-avatars.com/api/?name=User'}" style="width:40px;height:40px;border-radius:50%">
+                        <img src="${post.authorAvatar || 'https://ui-avatars.com/api/?name=User'}" 
+                             style="width:40px;height:40px;border-radius:50%;cursor:pointer;" 
+                             onclick="window.location.href='user.html?username=${post.author}'" 
+                             title="查看${post.author}的主页">
                         <div>
-                            <div style="font-weight:bold;color:#333">${post.author}</div>
+                            <div style="font-weight:bold;color:#333;cursor:pointer;" 
+                                 onclick="window.location.href='user.html?username=${post.author}'"
+                                 onmouseover="this.style.color='#3b82f6'" 
+                                 onmouseout="this.style.color='#333'">${post.author}</div>
                             <div style="font-size:0.85rem;color:#999">${post.date}</div>
                         </div>
                     </div>
@@ -402,7 +408,10 @@ function renderComments(comments) {
         list.innerHTML += `
             <div style="border-bottom:1px solid #f0f0f0;padding:15px 0">
                 <div style="font-size:0.9rem;color:#666;margin-bottom:6px;display:flex;justify-content:space-between">
-                    <strong>${c.author}</strong>
+                    <strong style="cursor:pointer;" 
+                            onclick="window.location.href='user.html?username=${c.author}'"
+                            onmouseover="this.style.color='#3b82f6'" 
+                            onmouseout="this.style.color='#666'">${c.author}</strong>
                     <span>${c.date}</span>
                 </div>
                 <div style="color:#333;line-height:1.5">${c.content}</div>
@@ -426,6 +435,12 @@ function initProfilePage() {
     if(nameEl) nameEl.innerText = currentUser.username;
     if(avatarEl) avatarEl.src = currentUser.avatar || "https://ui-avatars.com/api/?name=User";
     if(bioEl) bioEl.value = currentUser.bio || "";
+
+    // 加载用户的帖子
+    loadUserPosts(currentUser.username);
+    
+    // 加载关注统计
+    loadFollowStats(currentUser.username);
 
 const avatarInput = getEl('avatar-input');
 if (avatarInput) {
@@ -480,6 +495,155 @@ if (avatarInput) {
                 alert("网络错误");
             }
         });
+    }
+}
+
+// 加载用户发布的帖子
+async function loadUserPosts(username) {
+    const listEl = document.getElementById('my-posts-list');
+    if (!listEl) return;
+
+    try {
+        const res = await fetch(API_BASE + `/user/${username}/posts`);
+        const posts = await res.json();
+
+        if (!posts || posts.length === 0) {
+            listEl.innerHTML = '<p style="color:#999;text-align:center;padding:20px;">您还没有发布过帖子</p>';
+            return;
+        }
+
+        listEl.innerHTML = '';
+        posts.forEach(post => {
+            const postEl = document.createElement('div');
+            postEl.style.padding = '15px';
+            postEl.style.borderBottom = '1px solid #eee';
+            postEl.style.cursor = 'pointer';
+            postEl.style.transition = 'background 0.2s';
+            
+            postEl.onclick = () => window.location.href = `post-detail.html?id=${post.id}`;
+            postEl.onmouseover = () => postEl.style.background = '#f0f9ff';
+            postEl.onmouseout = () => postEl.style.background = 'transparent';
+            
+            const imageThumb = post.image ? 
+                `<img src="${post.image}" style="width:60px;height:60px;object-fit:cover;border-radius:4px;margin-left:10px;float:right;">` : '';
+            
+            postEl.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <div style="flex:1;">
+                        <div style="font-weight:bold;color:#333;margin-bottom:5px;">${post.title}</div>
+                        <div style="font-size:0.85rem;color:#666;">
+                            <span style="background:#eff6ff;color:#3b82f6;padding:2px 6px;border-radius:3px;margin-right:10px;">${post.category}</span>
+                            <span>${post.date}</span>
+                            <span style="margin-left:10px;"><i class="fas fa-comment"></i> ${post.commentCount || 0}</span>
+                        </div>
+                    </div>
+                    ${imageThumb}
+                </div>
+            `;
+            listEl.appendChild(postEl);
+        });
+    } catch (err) {
+        console.error('加载帖子失败:', err);
+        listEl.innerHTML = '<p style="color:red;text-align:center;">加载失败</p>';
+    }
+}
+
+// 加载关注统计信息
+async function loadFollowStats(username) {
+    try {
+        const res = await fetch(API_BASE + `/user/${username}/follow-stats`);
+        const stats = await res.json();
+        
+        const followingEl = document.getElementById('following-count');
+        const followersEl = document.getElementById('followers-count');
+        
+        if (followingEl) followingEl.innerText = stats.followingCount || 0;
+        if (followersEl) followersEl.innerText = stats.followersCount || 0;
+    } catch (err) {
+        console.error('加载关注统计失败:', err);
+    }
+}
+
+// 关注用户
+async function followUser(following) {
+    if (!currentUser) {
+        alert('请先登录');
+        return false;
+    }
+    
+    if (currentUser.username === following) {
+        alert('不能关注自己');
+        return false;
+    }
+    
+    try {
+        const res = await fetch(API_BASE + '/follow', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                follower: currentUser.username,
+                following: following
+            })
+        });
+        
+        const data = await res.json();
+        
+        if (res.ok) {
+            return true;
+        } else {
+            alert(data.error || '关注失败');
+            return false;
+        }
+    } catch (err) {
+        console.error('关注请求失败:', err);
+        alert('网络错误');
+        return false;
+    }
+}
+
+// 取消关注用户
+async function unfollowUser(following) {
+    if (!currentUser) {
+        alert('请先登录');
+        return false;
+    }
+    
+    try {
+        const res = await fetch(API_BASE + '/unfollow', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                follower: currentUser.username,
+                following: following
+            })
+        });
+        
+        const data = await res.json();
+        
+        if (res.ok) {
+            return true;
+        } else {
+            alert(data.error || '取消关注失败');
+            return false;
+        }
+    } catch (err) {
+        console.error('取消关注请求失败:', err);
+        alert('网络错误');
+        return false;
+    }
+}
+
+// 检查是否已关注某用户
+async function checkIsFollowing(following) {
+    if (!currentUser) return false;
+    
+    try {
+        const res = await fetch(API_BASE + `/user/${currentUser.username}/following`);
+        const followingList = await res.json();
+        return followingList.some(u => u.username === following);
+    } catch (err) {
+        console.error('检查关注状态失败:', err);
+        return false;
     }
 }
 
