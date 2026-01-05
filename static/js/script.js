@@ -78,18 +78,17 @@ function initAuthModal() {
 
         let isRegisterMode = false;
         
-        const toggleMode = () => {
-            isRegisterMode = !isRegisterMode;
-            const titleEl = modal.querySelector('h2');
-            if(titleEl) titleEl.innerText = isRegisterMode ? "注册新账号" : "欢迎回来";
-            switchBtn.innerHTML = isRegisterMode 
-                ? '已有账号？ <span style="color:#3b82f6;cursor:pointer;text-decoration:underline">去登录</span>' 
-                : '没有账号？ <span style="color:#3b82f6;cursor:pointer;text-decoration:underline">去注册</span>';
-            // Re-attach event listener to the new span element
-            switchBtn.querySelector('span').addEventListener('click', toggleMode);
-        };
-        
-        switchBtn.querySelector('span').addEventListener('click', toggleMode);
+        // Use event delegation to avoid multiple listeners
+        switchBtn.addEventListener('click', (e) => {
+            if (e.target.tagName === 'SPAN') {
+                isRegisterMode = !isRegisterMode;
+                const titleEl = modal.querySelector('h2');
+                if(titleEl) titleEl.innerText = isRegisterMode ? "注册新账号" : "欢迎回来";
+                switchBtn.innerHTML = isRegisterMode 
+                    ? '已有账号？ <span style="color:#3b82f6;cursor:pointer;text-decoration:underline">去登录</span>' 
+                    : '没有账号？ <span style="color:#3b82f6;cursor:pointer;text-decoration:underline">去注册</span>';
+            }
+        });
     }
 
     form.onsubmit = async (e) => {
@@ -127,6 +126,8 @@ function initAuthModal() {
             if (isSuccess) {
                 if (isRegister) {
                     // Auto-login after successful registration
+                    // Note: For better security, should use token-based auth
+                    alert("注册成功，正在自动登录...");
                     try {
                         const loginRes = await fetch(API_BASE + '/login', {
                             method: 'POST',
@@ -141,15 +142,14 @@ function initAuthModal() {
                                 bio: loginData.bio 
                             };
                             localStorage.setItem('forum_current_user', JSON.stringify(userData));
-                            alert(`注册成功！欢迎，${userData.username}`);
                             location.reload();
                         } else {
-                            alert("注册成功，请登录！");
+                            alert("自动登录失败，请手动登录");
                             location.reload();
                         }
                     } catch (err) {
                         console.error(err);
-                        alert("注册成功，请登录！");
+                        alert("自动登录失败，请手动登录");
                         location.reload();
                     }
                 } else {
@@ -786,13 +786,12 @@ window.toggleLike = async function(postId) {
     const btn = document.getElementById('like-btn');
     const countSpan = document.getElementById('like-count');
     
+    // 从按钮样式判断当前状态
+    const isCurrentlyLiked = btn.style.color === 'rgb(239, 68, 68)' || btn.style.color === '#ef4444';
+    
     try {
-        // 检查当前状态
-        const statusRes = await fetch(API_BASE + `/posts/${postId}/like-status?username=${currentUser.username}`);
-        const status = await statusRes.json();
-        
         let res;
-        if (status.isLiked) {
+        if (isCurrentlyLiked) {
             // 取消点赞
             res = await fetch(API_BASE + `/posts/${postId}/unlike`, {
                 method: 'POST',
@@ -809,14 +808,19 @@ window.toggleLike = async function(postId) {
         }
         
         if (res.ok) {
-            // 更新UI
-            const newStatus = await fetch(API_BASE + `/posts/${postId}/like-status?username=${currentUser.username}`);
-            const newData = await newStatus.json();
+            // 直接更新UI，无需再次查询
+            const currentCount = parseInt(countSpan.innerText);
+            const newCount = isCurrentlyLiked ? currentCount - 1 : currentCount + 1;
+            countSpan.innerText = newCount;
             
-            countSpan.innerText = newData.likeCount;
-            btn.style.border = newData.isLiked ? '1px solid #ef4444' : '1px solid #ddd';
-            btn.style.background = newData.isLiked ? '#fef2f2' : 'white';
-            btn.style.color = newData.isLiked ? '#ef4444' : '#666';
+            btn.style.border = isCurrentlyLiked ? '1px solid #ddd' : '1px solid #ef4444';
+            btn.style.background = isCurrentlyLiked ? 'white' : '#fef2f2';
+            btn.style.color = isCurrentlyLiked ? '#666' : '#ef4444';
+        } else {
+            const data = await res.json();
+            if (data.error && !data.error.includes('已经点赞') && !data.error.includes('未点赞')) {
+                alert(data.error);
+            }
         }
     } catch (err) {
         console.error('点赞操作失败:', err);
